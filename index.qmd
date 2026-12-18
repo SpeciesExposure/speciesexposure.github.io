@@ -84,7 +84,7 @@ format:
    The dashboard runs in scrolling layout so fr row-height units have no effect;
    each row sizes to its content.  Cap the polar+map row cards directly instead. */
 #species-explorer .sidebar-content > .bslib-grid > .bslib-grid > .bslib-grid:nth-child(2) .bslib-card {
-  max-height: 420px !important;
+  max-height: 500px !important;
 }
 
 /* Tighten spacing between rows in Species Explorer */
@@ -866,9 +866,9 @@ viewof selected_panels = makePanelCheckboxGrid({
 }
 ```
 
-### Row {height="420px"}
+### Row {height="500px"}
 
-#### Polar {width="40%"}
+#### Polar {width="45%"}
 
 ```{ojs}
 //| echo: false
@@ -881,7 +881,7 @@ viewof selected_panels = makePanelCheckboxGrid({
 
   const img = DOM.element("img");
   img.src = `data/species_figs/${sp}_polar.png`;
-  img.style.cssText = "max-width:100%;max-height:160px;object-fit:contain;display:block;";
+  img.style.cssText = "max-width:100%;max-height:420px;object-fit:contain;display:block;";
   img.onerror = () => {
     const msg = DOM.element("p");
     msg.textContent = "Polar figure not yet built \u2014 run the build step.";
@@ -926,7 +926,7 @@ viewof selected_panels = makePanelCheckboxGrid({
 }
 ```
 
-#### Range map {width="60%"}
+#### Range map {width="55%"}
 
 ```{ojs}
 //| echo: false

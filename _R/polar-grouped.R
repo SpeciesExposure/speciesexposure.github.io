@@ -62,13 +62,15 @@ build_grouped_polar_figure <- function(polar_data,
     as.character(year_range[1])
   }
 
+  # Fonts + compact canvas: Species Explorer shows the PNG ~350–450px wide, so
+  # absolute theme sizes must be large and ggsave should stay near 5.5" square.
   ggplot2::ggplot(d_all, ggplot2::aes(x = x, y = pct, fill = fill_key)) +
-    ggplot2::geom_col(width = 0.32, colour = "white", linewidth = 0.3) +
+    ggplot2::geom_col(width = 0.32, colour = "white", linewidth = 0.35) +
     ggplot2::geom_hline(
       yintercept = 25, linetype = "dotted",
-      colour = "grey50", linewidth = 0.4
+      colour = "grey50", linewidth = 0.55
     ) +
-    ggplot2::coord_polar(start = -pi / 2 - pi / 6) +
+    ggplot2::coord_polar(start = -pi / 2 - pi / 6, clip = "off") +
     ggplot2::scale_x_continuous(
       breaks = seq_along(POLAR_GROUPS6),
       labels = POLAR_GROUPS6,
@@ -79,25 +81,33 @@ build_grouped_polar_figure <- function(polar_data,
       values = POLAR_FILL_2026,
       breaks = names(POLAR_FILL_2026),
       labels = c("Temp upper", "Temp lower", "Precip upper", "Precip lower"),
-      name = NULL
+      name = NULL,
+      guide = ggplot2::guide_legend(nrow = 1, byrow = TRUE)
     ) +
     ggplot2::labs(
       title = gsub("_", " ", sp_name),
       subtitle = sprintf(
-        "One dial, six windows; paired upper/lower bars (max %s). Dotted = 25%% highly exposed.",
+        "Six windows · paired bars (max %s) · dotted = 25%% HE",
         yr_lab
       ),
       x = NULL,
-      y = "% of range exposed"
+      # Drop radial title/ticks: they collide with the left spoke label on a
+      # small card; the dotted ring + subtitle already mark 25% HE.
+      y = NULL
     ) +
-    ggplot2::theme_minimal(base_size = 11) +
+    ggplot2::theme_minimal(base_size = 18) +
     ggplot2::theme(
-      plot.title = ggplot2::element_text(face = "italic", size = 12, hjust = 0.5),
-      plot.subtitle = ggplot2::element_text(size = 8.5, colour = "grey40", hjust = 0.5),
+      plot.title = ggplot2::element_text(face = "italic", size = 22, hjust = 0.5),
+      plot.subtitle = ggplot2::element_text(size = 13, colour = "grey35", hjust = 0.5),
       legend.position = "bottom",
+      legend.text = ggplot2::element_text(size = 13),
+      legend.key.size = grid::unit(1.0, "lines"),
+      legend.margin = ggplot2::margin(0, 0, 0, 0),
       panel.grid.minor = ggplot2::element_blank(),
-      axis.text.x = ggplot2::element_text(size = 8),
-      axis.text.y = ggplot2::element_text(size = 7, colour = "grey40")
+      axis.title = ggplot2::element_blank(),
+      axis.text.x = ggplot2::element_text(size = 16, face = "bold", colour = "grey15"),
+      axis.text.y = ggplot2::element_blank(),
+      plot.margin = ggplot2::margin(14, 40, 12, 40)
     )
 }
 

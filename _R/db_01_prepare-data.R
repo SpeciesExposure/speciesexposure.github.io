@@ -440,8 +440,8 @@ for (sp_name in names(timeseries_cache)) {
         sp_name    = sp_name,
         year_range = polar_year_range
       )
-      # Single six-window dial (square aspect)
-      ggplot2::ggsave(out_path, plot = p, width = 8.5, height = 8.5, dpi = 150, bg = "white")
+      # Compact square so theme fonts stay legible when the card scales the PNG down
+      ggplot2::ggsave(out_path, plot = p, width = 6.5, height = 6.5, dpi = 150, bg = "white")
       n_polar_written <- n_polar_written + 1L
     }, error = function(e) {
       warning(sprintf("[prepare-data] Polar figure failed for %s: %s", sp_name, e$message))
