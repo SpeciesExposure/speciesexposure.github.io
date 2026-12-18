@@ -422,7 +422,6 @@ cat("[prepare-data] Rendering polar figures for all species...\n")
 
 suppressPackageStartupMessages({
   library(ggplot2)
-  library(patchwork)
 })
 
 polar_year_range <- c(POLAR_YEAR_CUTOFF, max(allcell_year_range))
@@ -441,7 +440,8 @@ for (sp_name in names(timeseries_cache)) {
         sp_name    = sp_name,
         year_range = polar_year_range
       )
-      ggplot2::ggsave(out_path, plot = p, width = 11, height = 6, dpi = 150, bg = "white")
+      # Single six-window dial (square aspect)
+      ggplot2::ggsave(out_path, plot = p, width = 8.5, height = 8.5, dpi = 150, bg = "white")
       n_polar_written <- n_polar_written + 1L
     }, error = function(e) {
       warning(sprintf("[prepare-data] Polar figure failed for %s: %s", sp_name, e$message))
