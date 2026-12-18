@@ -300,28 +300,36 @@ tpl <- terra::rast("data/landTemplate.tif")
 # Shared constants
 # ---------------------------------------------------------------------------
 
-# Human-readable labels for climate variable codes
+# Human-readable labels for climate variable codes (2026 local-season catalogue)
 VAR_LABELS <- c(
-  temp__12_up       = "Temperature: annual upper extreme",
-  temp__12_lo       = "Temperature: annual lower extreme",
-  temp__3__max_up   = "Temperature: seasonal max upper extreme",
-  temp__3__min_lo   = "Temperature: seasonal min lower extreme",
-  precip__12_up     = "Precipitation: annual upper extreme",
-  precip__12_lo     = "Precipitation: annual lower extreme",
-  precip__3__max_up = "Precipitation: seasonal max upper extreme",
-  precip__3__min_lo = "Precipitation: seasonal min lower extreme"
+  temp__12_up            = "Temperature: annual upper extreme",
+  temp__12_lo            = "Temperature: annual lower extreme",
+  precip__12_up          = "Precipitation: annual upper extreme",
+  precip__12_lo          = "Precipitation: annual lower extreme",
+  temp__3__warmest_up    = "Temperature: local warmest 3 mo upper",
+  temp__3__warmest_lo    = "Temperature: local warmest 3 mo lower",
+  temp__3__coldest_up    = "Temperature: local coldest 3 mo upper",
+  temp__3__coldest_lo    = "Temperature: local coldest 3 mo lower",
+  precip__3__wettest_up  = "Precipitation: local wettest 3 mo upper",
+  precip__3__wettest_lo  = "Precipitation: local wettest 3 mo lower",
+  precip__3__driest_up   = "Precipitation: local driest 3 mo upper",
+  precip__3__driest_lo   = "Precipitation: local driest 3 mo lower"
 )
 
 # Colours for each climate variable (for map overlays and legends)
 VAR_COLORS <- c(
-  temp__12_up       = "#d73027",
-  temp__12_lo       = "#4575b4",
-  temp__3__max_up   = "#f46d43",
-  temp__3__min_lo   = "#313695",
-  precip__12_up     = "#1a9850",
-  precip__12_lo     = "#9400D3",
-  precip__3__max_up = "#33a02c",
-  precip__3__min_lo = "#6a0dad"
+  temp__12_up            = "#d73027",
+  temp__12_lo            = "#4575b4",
+  precip__12_up          = "#1a9850",
+  precip__12_lo          = "#8c510a",
+  temp__3__warmest_up    = "#f46d43",
+  temp__3__warmest_lo    = "#a50026",
+  temp__3__coldest_up    = "#fdae61",
+  temp__3__coldest_lo    = "#74add1",
+  precip__3__wettest_up  = "#33a02c",
+  precip__3__wettest_lo  = "#006d2c",
+  precip__3__driest_up   = "#a6d96a",
+  precip__3__driest_lo   = "#fdcc8a"
 )
 
 # Helper: translate a variable code to its display label
@@ -532,37 +540,38 @@ var_label_colors_r <- setNames(
 )
 
 # Panel matrix for the Species-Explorer figure selector (variable x aggregation)
-# Must stay in sync with PANEL_SLUG_MAP / RASTER_CONFIG in _R/panel-figures.R.
+# Must stay in sync with PANEL_CONFIG_2026 in _R/exposure-catalogue-2026.R.
 # Pass as a data.frame so ojs_define() ships it in column-major form and
 # OJS `transpose()` can rehydrate the row records.
+# Note: precipitation__annual is listed for UI symmetry but the climate cube
+# (precip__12.tif) is deferred — PNGs will be missing until that asset lands.
 panel_matrix_r <- data.frame(
-  family      = c("Temperature",   "Temperature",   "Temperature",
+  family      = c("Temperature", "Temperature", "Temperature",
                   "Precipitation", "Precipitation", "Precipitation"),
-  family_slug = c("temperature",   "temperature",   "temperature",
+  family_slug = c("temperature", "temperature", "temperature",
                   "precipitation", "precipitation", "precipitation"),
-  agg         = c("Seasonal max", "Annual", "Seasonal min",
-                  "Seasonal max", "Annual", "Seasonal min"),
-  agg_slug    = c("seasonal_max", "annual", "seasonal_min",
-                  "seasonal_max", "annual", "seasonal_min"),
-  slug        = c("temperature__seasonal_max",   "temperature__annual",   "temperature__seasonal_min",
-                  "precipitation__seasonal_max", "precipitation__annual", "precipitation__seasonal_min"),
+  agg         = c("Local coldest", "Annual", "Local warmest",
+                  "Local driest", "Annual", "Local wettest"),
+  agg_slug    = c("local_coldest", "annual", "local_warmest",
+                  "local_driest", "annual", "local_wettest"),
+  slug        = c("temperature__local_coldest", "temperature__annual", "temperature__local_warmest",
+                  "precipitation__local_driest", "precipitation__annual", "precipitation__local_wettest"),
   stringsAsFactors = FALSE
 )
 
 # Mapping from panel slug -> array of underlying variable *labels* (e.g.
 # "Temperature: annual upper extreme"). Used by the Hotspot Explorer to
 # translate the shared 2x3 panel-selection grid into the set of variable
-# labels its cell_trend / cell_species filters expect. Mirrors RASTER_CONFIG
-# (up_var + lo_var) in _R/panel-figures.R.
+# labels its cell_trend / cell_species filters expect.
 # I() wraps each entry so jsonlite serializes length-1 vectors as JS arrays
 # (not unboxed scalar strings, which would break OJS flatMap downstream).
 panel_var_labels_r <- list(
-  "temperature__seasonal_max"   = I(unname(vapply(c("temp__3__max_up"),                var_label, character(1)))),
-  "temperature__annual"         = I(unname(vapply(c("temp__12_up", "temp__12_lo"),     var_label, character(1)))),
-  "temperature__seasonal_min"   = I(unname(vapply(c("temp__3__min_lo"),                var_label, character(1)))),
-  "precipitation__seasonal_max" = I(unname(vapply(c("precip__3__max_up"),              var_label, character(1)))),
-  "precipitation__annual"       = I(unname(vapply(c("precip__12_up", "precip__12_lo"), var_label, character(1)))),
-  "precipitation__seasonal_min" = I(unname(vapply(c("precip__3__min_lo"),              var_label, character(1))))
+  "temperature__local_coldest"     = I(unname(vapply(c("temp__3__coldest_up", "temp__3__coldest_lo"), var_label, character(1)))),
+  "temperature__annual"            = I(unname(vapply(c("temp__12_up", "temp__12_lo"), var_label, character(1)))),
+  "temperature__local_warmest"     = I(unname(vapply(c("temp__3__warmest_up", "temp__3__warmest_lo"), var_label, character(1)))),
+  "precipitation__local_driest"    = I(unname(vapply(c("precip__3__driest_up", "precip__3__driest_lo"), var_label, character(1)))),
+  "precipitation__annual"          = I(unname(vapply(c("precip__12_up", "precip__12_lo"), var_label, character(1)))),
+  "precipitation__local_wettest"   = I(unname(vapply(c("precip__3__wettest_up", "precip__3__wettest_lo"), var_label, character(1))))
 )
 
 # Pass R vectors to the OJS layer so controls can be populated dynamically
@@ -804,7 +813,7 @@ viewof selected_panels = makePanelCheckboxGrid({
 
 ---
 
-*Data: historical observations up to 2025*
+*Data: historical observations through 2026*
 
 ## Species
 
@@ -1068,7 +1077,7 @@ ojs_define(has_species_figs = file.exists("data/species_figs"))
   const cap = DOM.element("div");
   cap.style.cssText = "flex:0 0 auto;font-size:0.78rem;line-height:1.55;color:#444;padding:0.6rem 1rem 0.4rem;border-top:1px solid #dee2e6;margin-top:4px;";
   cap.innerHTML = `<strong>Figure.</strong>
-Per-cell climate exposure across the geographic range of the selected species, 1941\u20132025.
+Per-cell climate exposure across the geographic range of the selected species, 1941\u20132026.
 Each selected panel shows one ERA5-derived variable (temperature or precipitation) at one temporal aggregation (annual or warmest/coldest 3-month season).
 <strong>Left sub-panel \u2014 Value \u00d7 time heatmap.</strong>
 Year (x-axis) vs. the per-cell variable value (y-axis); tile fill encodes the percentile of that value under the historical empirical CDF (1941\u20132022), pooled across all range cells.
@@ -1107,8 +1116,8 @@ viewof hotspot_year = Inputs.select(
 ```{ojs}
 //| echo: false
 viewof selected_hotspot_panels = makePanelCheckboxGrid({
-  defaults: ["temperature__seasonal_max", "temperature__annual", "temperature__seasonal_min",
-             "precipitation__seasonal_max", "precipitation__annual", "precipitation__seasonal_min"],
+  defaults: ["temperature__local_warmest", "temperature__annual", "temperature__local_coldest",
+             "precipitation__local_wettest", "precipitation__local_driest"],
   label: "Variables"
 })
 ```

@@ -27,28 +27,36 @@ PERIOD_COLOURS <- c(
   "Recent observed"     = "#d73027"    # red
 )
 
-# Colour palette per variable – reds for temperature, blues for precipitation
+# Colour palette per variable (2026 12-variable catalogue)
 VAR_COLOURS <- c(
-  temp__12_up       = "#d73027",
-  temp__12_lo       = "#fc8d59",
-  temp__3__max_up   = "#fdae61",
-  temp__3__min_lo   = "#f46d43",
-  precip__12_up     = "#313695",
-  precip__12_lo     = "#4575b4",
-  precip__3__max_up = "#74add1",
-  precip__3__min_lo = "#abd9e9"
+  temp__12_up            = "#d73027",
+  temp__12_lo            = "#4575b4",
+  precip__12_up          = "#1a9850",
+  precip__12_lo          = "#8c510a",
+  temp__3__warmest_up    = "#f46d43",
+  temp__3__warmest_lo    = "#a50026",
+  temp__3__coldest_up    = "#fdae61",
+  temp__3__coldest_lo    = "#74add1",
+  precip__3__wettest_up  = "#33a02c",
+  precip__3__wettest_lo  = "#006d2c",
+  precip__3__driest_up   = "#a6d96a",
+  precip__3__driest_lo   = "#fdcc8a"
 )
 
-# Human-readable variable labels (matches VAR_LABELS in app.R)
+# Human-readable variable labels (2026 local-season codes)
 VAR_LABELS <- c(
-  temp__12_up       = "Temp: annual upper extreme",
-  temp__12_lo       = "Temp: annual lower extreme",
-  temp__3__max_up   = "Temp: seasonal max upper",
-  temp__3__min_lo   = "Temp: seasonal min lower",
-  precip__12_up     = "Precip: annual upper extreme",
-  precip__12_lo     = "Precip: annual lower extreme",
-  precip__3__max_up = "Precip: seasonal max upper",
-  precip__3__min_lo = "Precip: seasonal min lower"
+  temp__12_up            = "Temp: annual upper extreme",
+  temp__12_lo            = "Temp: annual lower extreme",
+  precip__12_up          = "Precip: annual upper extreme",
+  precip__12_lo          = "Precip: annual lower extreme",
+  temp__3__warmest_up    = "Temp: local warmest 3 mo upper",
+  temp__3__warmest_lo    = "Temp: local warmest 3 mo lower",
+  temp__3__coldest_up    = "Temp: local coldest 3 mo upper",
+  temp__3__coldest_lo    = "Temp: local coldest 3 mo lower",
+  precip__3__wettest_up  = "Precip: local wettest 3 mo upper",
+  precip__3__wettest_lo  = "Precip: local wettest 3 mo lower",
+  precip__3__driest_up   = "Precip: local driest 3 mo upper",
+  precip__3__driest_lo   = "Precip: local driest 3 mo lower"
 )
 
 # Helper: translate raw variable codes to display labels
