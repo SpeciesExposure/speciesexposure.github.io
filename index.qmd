@@ -300,7 +300,8 @@ tpl <- terra::rast("data/landTemplate.tif")
 # Shared constants
 # ---------------------------------------------------------------------------
 
-# Human-readable labels for climate variable codes (2026 local-season catalogue)
+# Human-readable labels for climate variable codes (2026 local-season catalogue).
+# Legacy 2025 seasonal codes kept so older caches still render.
 VAR_LABELS <- c(
   temp__12_up            = "Temperature: annual upper extreme",
   temp__12_lo            = "Temperature: annual lower extreme",
@@ -313,7 +314,12 @@ VAR_LABELS <- c(
   precip__3__wettest_up  = "Precipitation: local wettest 3 mo upper",
   precip__3__wettest_lo  = "Precipitation: local wettest 3 mo lower",
   precip__3__driest_up   = "Precipitation: local driest 3 mo upper",
-  precip__3__driest_lo   = "Precipitation: local driest 3 mo lower"
+  precip__3__driest_lo   = "Precipitation: local driest 3 mo lower",
+  # legacy 2025 codes
+  temp__3__max_up        = "Temperature: seasonal max upper extreme",
+  temp__3__min_lo        = "Temperature: seasonal min lower extreme",
+  precip__3__max_up      = "Precipitation: seasonal max upper extreme",
+  precip__3__min_lo      = "Precipitation: seasonal min lower extreme"
 )
 
 # Colours for each climate variable (for map overlays and legends)
@@ -329,18 +335,23 @@ VAR_COLORS <- c(
   precip__3__wettest_up  = "#33a02c",
   precip__3__wettest_lo  = "#006d2c",
   precip__3__driest_up   = "#a6d96a",
-  precip__3__driest_lo   = "#fdcc8a"
+  precip__3__driest_lo   = "#fdcc8a",
+  # legacy 2025 codes
+  temp__3__max_up        = "#f46d43",
+  temp__3__min_lo        = "#313695",
+  precip__3__max_up      = "#33a02c",
+  precip__3__min_lo      = "#6a0dad"
 )
 
 # Helper: translate a variable code to its display label
 var_label <- function(v) {
-  lab <- VAR_LABELS[as.character(v)]
+  lab <- unname(VAR_LABELS[as.character(v)])
   dplyr::if_else(is.na(lab), as.character(v), lab)
 }
 
-# Helper: translate a variable code to its map colour
+# Helper: translate a variable code to its map colour (never errors on unknown codes)
 var_colour <- function(v) {
-  col <- VAR_COLORS[as.character(v)]
+  col <- unname(VAR_COLORS[as.character(v)])
   dplyr::if_else(is.na(col), "#e41a1c", col)
 }
 
@@ -541,10 +552,12 @@ range has been exposed to extreme climate events through time.
 # Sidebar controls are standard Quarto/HTML inputs connected to
 # ojs (Observable JS) reactive blocks below via `ojs_define()`.
 
-# Colour map: display label → hex, matching VAR_COLORS
+# Colour map: display label → hex, matching VAR_COLORS.
+# Use [ ] (not [[ ]]) so unknown codes return NA instead of erroring.
 var_label_colors_r <- setNames(
   vapply(unname(var_choices), function(code) {
-    col <- VAR_COLORS[[code]]; if (is.na(col)) "#cccccc" else col
+    col <- unname(VAR_COLORS[as.character(code)])
+    if (length(col) != 1L || is.na(col)) "#cccccc" else col
   }, character(1)),
   names(var_choices)
 )
