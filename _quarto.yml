@@ -9,6 +9,8 @@ project:
     - data/cell_trend/
     - data/species_catalogue.json
     - data/species_maps/
+    # Local preview / Pages: polar + panel PNGs (gitignored; built by prepare-data / eval)
+    - data/species_figs/
 
 # Dashboard appearance and layout
 format:

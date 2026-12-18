@@ -767,8 +767,9 @@ viewof selected_species = {
 // `input` events on change).
 makePanelCheckboxGrid = function({ defaults = [], label = "Figures" } = {}) {
   const rows = transpose(panel_matrix);
-  const families = ["Temperature", "Precipitation"];
-  const aggs     = ["Seasonal max", "Annual", "Seasonal min"];
+  // Derive headers from the panel matrix so 2026 local-season labels stay in sync
+  const families = [...new Set(rows.map(r => r.family))];
+  const aggs = [...new Set(rows.map(r => r.agg))];
   const defaultSet = new Set(defaults);
 
   const wrapper = document.createElement("div");
