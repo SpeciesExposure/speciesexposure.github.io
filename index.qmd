@@ -1,5 +1,5 @@
 ---
-title: "Species Exposure Dashboard"
+title: "Species Exposure Dashboard 2026"
 format:
   dashboard:
     nav-buttons:
@@ -345,7 +345,7 @@ var_colour <- function(v) {
 }
 
 # Most recent year in the data (data always lags by ~1 year)
-RECENT_YEAR   <- max(years_avail)           # e.g. 2025
+RECENT_YEAR   <- max(years_avail)           # e.g. 2026
 RECENT_CUTOFF <- 2023L                      # first year of "Recent observed" period
 hotspot_years <- RECENT_CUTOFF:RECENT_YEAR  # years shown in Hotspot Explorer
 
@@ -388,13 +388,13 @@ year_max        <- max(years_avail)
 ```{=html}
 <div style="max-width:680px; padding: 1.5rem 0.5rem;">
 
-<h2 style="margin-top:0.2rem;">Species Exposure Dashboard</h2>
+<h2 style="margin-top:0.2rem;">Species Exposure Dashboard 2026</h2>
 
 <p style="font-size:1.05rem; line-height:1.6;">
 This dashboard tracks how much of each species' geographic range has been
 exposed to <strong>extreme climate events</strong> — temperatures and
 precipitation outside the historical baseline — using ERA5 reanalysis data
-from 1940 to the present.
+from 1941 through 2026 (year 2026 = October 2025–September 2026).
 </p>
 
 <hr style="margin: 1.2rem 0;">
@@ -420,17 +420,21 @@ from 1940 to the present.
 <hr style="margin: 1.2rem 0;">
 
 <h4>Climate variables tracked</h4>
-<p>Eight ERA5-derived extremes, covering both tails of temperature and
-precipitation at annual and seasonal timescales:</p>
+<p>Twelve ERA5-derived extremes, covering both tails of temperature and
+precipitation at annual and local-season timescales:</p>
 <ul style="line-height:1.8; columns:2; column-gap:2rem;">
   <li>High temperature (annual)</li>
   <li>Low temperature (annual)</li>
-  <li>High temperature (warmest 3 months)</li>
-  <li>Low temperature (coldest 3 months)</li>
+  <li>High temperature (local warmest 3 months)</li>
+  <li>Low temperature (local warmest 3 months)</li>
+  <li>High temperature (local coldest 3 months)</li>
+  <li>Low temperature (local coldest 3 months)</li>
   <li>High precipitation (annual)</li>
   <li>Low precipitation (annual)</li>
-  <li>High precipitation (wettest 3 months)</li>
-  <li>Low precipitation (driest 3 months)</li>
+  <li>High precipitation (local wettest 3 months)</li>
+  <li>Low precipitation (local wettest 3 months)</li>
+  <li>High precipitation (local driest 3 months)</li>
+  <li>Low precipitation (local driest 3 months)</li>
 </ul>
 
 <hr style="margin: 1.2rem 0;">
@@ -499,7 +503,7 @@ htmltools::tagList(
       ),
       htmltools::tags$div(
         style = "font-size:2rem; font-weight:700; color:#d73027; line-height:1.1;",
-        "8"
+        as.character(length(vars_avail))
       ),
       htmltools::tags$div(
         style = "font-size:0.85rem; color:#555; margin-top:0.2rem;",
@@ -975,7 +979,7 @@ species_range_map = {
   const renderer = L.canvas({ padding: 0.5 });
   const bounds = [];
 
-  // Colour: 1 variable = blue, 8 variables = red
+  // Colour: 1 variable = blue, many variables = red
   const varColor = (v) => {
     const t = Math.min((v - 1) / 7, 1);
     const r = Math.round(t * 215 + (1 - t) * 49);
