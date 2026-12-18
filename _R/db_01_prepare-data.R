@@ -36,6 +36,9 @@ suppressPackageStartupMessages({
 # Source the helper functions defined in this project
 source("_R/timeseries-utils.R")
 source("_R/species-allowlist.R")
+source("_R/exposure-catalogue-2026.R")
+source("_R/allcell-shards.R")
+source("_R/polar-grouped.R")
 
 
 # =============================================================================
@@ -75,7 +78,10 @@ cat(sprintf(
 exposure_df <- exposure_raw |>
   dplyr::select(
     spName, cell, var, year,
-    dplyr::any_of(c("propExposed", "orderName", "familyName", "redlistCategory", "group"))
+    dplyr::any_of(c(
+      "propExposed", "orderName", "familyName", "redlistCategory",
+      "group", "rangeSize"
+    ))
   ) |>
   # Enforce correct types up-front so downstream functions don't have to guess
   dplyr::mutate(
@@ -85,19 +91,12 @@ exposure_df <- exposure_raw |>
     propExposed = as.numeric(propExposed)
   )
 
-# Log the year range so we can confirm historical-only coverage
+# Log the year range — 2026 release includes WY2026; do not cap at 2025
 year_range <- range(exposure_df$year, na.rm = TRUE)
 cat(sprintf(
   "[prepare-data] Year range in data: %d – %d\n",
   year_range[1], year_range[2]
 ))
-if (year_range[2] > 2025) {
-  warning(
-    "[prepare-data] Data contains years beyond 2025.  ",
-    "Filtering to historical-only (≤ 2025)."
-  )
-  exposure_df <- exposure_df |> dplyr::filter(year <= 2025)
-}
 
 # Build a catalogue of species present in the data
 all_species <- sort(unique(exposure_df$spName))
@@ -172,32 +171,42 @@ if (!is.null(allow_result$path) || (!is.na(dev_n) && dev_n > 0)) {
 # =============================================================================
 # 3a. Load and pre-split the per-cell exposure data
 #
-# AllCellExposureSpXVar.rds records which cells (and variables) were exposed
-# in each year.  It is split by species once here so the per-species loop
-# can do O(1) lookups instead of repeated full-table scans.
+# 2026 release splits AllCell into vertebrates + 4 plant shards. Read only
+# rows for the active species set (allowlist / DEV_N) to keep memory bounded.
+# Legacy AllCellExposureSpXVar.rds is still accepted if no shards are present.
 # =============================================================================
 
-allcell_path <- file.path(data_dir, "AllCellExposureSpXVar.rds")
-if (file.exists(allcell_path)) {
-  cat(sprintf("[prepare-data] Reading allcell data from: %s\n", allcell_path))
-  allcell_df <- readRDS(allcell_path)
-  allcell_year_range <- range(allcell_df$year, na.rm = TRUE)
-  allcell_vars       <- sort(unique(allcell_df$var))
-  cat(sprintf(
-    "[prepare-data] allcell: %s rows, years %d–%d, %d variables\n",
-    format(nrow(allcell_df), big.mark = ","),
-    allcell_year_range[1], allcell_year_range[2],
-    length(allcell_vars)
-  ))
-  cat("[prepare-data] Splitting allcell data by species...\n")
-  allcell_list <- split(allcell_df, allcell_df$spName)
-  rm(allcell_df); gc()
-  cat(sprintf("[prepare-data] Split into %d species groups.\n", length(allcell_list)))
+allcell_shards <- list_allcell_shards(data_dir)
+legacy_allcell <- legacy_allcell_path(data_dir)
+
+if (length(allcell_shards) || !is.null(legacy_allcell)) {
+  cat("[prepare-data] Reading allcell shards for active species set...\n")
+  allcell_df <- read_allcell_for_species(all_species, data_dir = data_dir)
+  if (nrow(allcell_df)) {
+    allcell_year_range <- range(allcell_df$year, na.rm = TRUE)
+    allcell_vars       <- sort(unique(as.character(allcell_df$var)))
+    cat(sprintf(
+      "[prepare-data] allcell: %s rows, years %d–%d, %d variables, %d species\n",
+      format(nrow(allcell_df), big.mark = ","),
+      allcell_year_range[1], allcell_year_range[2],
+      length(allcell_vars),
+      length(unique(allcell_df$spName))
+    ))
+    cat("[prepare-data] Splitting allcell data by species...\n")
+    allcell_list <- split_allcell_by_species(allcell_df)
+    rm(allcell_df); gc()
+    cat(sprintf("[prepare-data] Split into %d species groups.\n", length(allcell_list)))
+  } else {
+    warning("[prepare-data] allcell shards had no rows for the active species set.")
+    allcell_list       <- list()
+    allcell_year_range <- range(exposure_df$year, na.rm = TRUE)
+    allcell_vars       <- EXPOSURE_VARS_2026
+  }
 } else {
-  warning("[prepare-data] AllCellExposureSpXVar.rds not found – accumulation and heatmap data will be empty.")
+  warning("[prepare-data] No AllCell shards found – accumulation and heatmap data will be empty.")
   allcell_list       <- list()
   allcell_year_range <- range(exposure_df$year, na.rm = TRUE)
-  allcell_vars       <- sort(unique(exposure_df$var))
+  allcell_vars       <- EXPOSURE_VARS_2026
 }
 
 
@@ -216,7 +225,7 @@ if (file.exists(allcell_path)) {
 # list element that becomes an entry in the cache.
 # =============================================================================
 
-POLAR_YEAR_CUTOFF <- 2023L   # first year included in polar exposure metric
+POLAR_YEAR_CUTOFF <- POLAR_YEAR_CUTOFF_2026   # first year included in polar exposure metric
 
 cat("[prepare-data] Computing per-species timeseries (this may take a few minutes)...\n")
 
@@ -252,33 +261,9 @@ timeseries_cache <- purrr::map(
       all_vars   = allcell_vars
     )
 
-    # Compute polar figure data: cumulative unique cells exposed per variable
-    # since POLAR_YEAR_CUTOFF, as % of total range size
-    if (!is.null(sp_allcell) && nrow(sp_allcell) > 0) {
-      range_size <- sp_allcell$rangeSize[1]
-      sp_recent  <- dplyr::filter(sp_allcell, year >= POLAR_YEAR_CUTOFF)
-      polar_tbl  <- tibble::tibble(
-        var = c("temp__12_up", "temp__12_lo", "temp__3__max_up", "temp__3__min_lo",
-                "precip__12_up", "precip__12_lo", "precip__3__max_up", "precip__3__min_lo")
-      ) |>
-        dplyr::left_join(
-          sp_recent |>
-            dplyr::group_by(var) |>
-            dplyr::summarise(n_unique = dplyr::n_distinct(cell), .groups = "drop"),
-          by = "var"
-        ) |>
-        dplyr::mutate(
-          n_unique  = tidyr::replace_na(n_unique, 0L),
-          pct_range = n_unique / range_size * 100
-        )
-    } else {
-      polar_tbl <- tibble::tibble(
-        var       = c("temp__12_up", "temp__12_lo", "temp__3__max_up", "temp__3__min_lo",
-                      "precip__12_up", "precip__12_lo", "precip__3__max_up", "precip__3__min_lo"),
-        n_unique  = 0L,
-        pct_range = 0
-      )
-    }
+    # Polar figure data: max unique cells exposed per variable since cutoff,
+    # as % of range (12-variable 2026 catalogue)
+    polar_tbl <- polar_data_from_allcell(sp_allcell, year_cutoff = POLAR_YEAR_CUTOFF)
 
     list(
       summary      = summary_tbl,
@@ -310,7 +295,9 @@ cat("[prepare-data] Building species metadata table...\n")
 species_metadata <- exposure_df |>
   dplyr::select(
     spName,
-    dplyr::any_of(c("orderName", "familyName", "redlistCategory"))
+    dplyr::any_of(c(
+      "orderName", "familyName", "redlistCategory", "group", "rangeSize"
+    ))
   ) |>
   # One row per species (take the first non-NA value for each attribute)
   dplyr::group_by(spName) |>
@@ -409,8 +396,10 @@ manifest <- list(
   computed_at     = format(Sys.time(), "%Y-%m-%d %H:%M:%S UTC", tz = "UTC"),
   n_species       = length(all_species),
   year_min        = year_range[1],
-  year_max        = min(year_range[2], 2025L),
+  year_max        = year_range[2],
   source_file     = exposure_path,
+  vars_catalogue  = EXPOSURE_VARS_2026,
+  polar_style     = "grouped_upper_lower",
   cache_files     = c(cache_path, meta_path, exposure_path_out)
 )
 manifest_path <- file.path(cache_dir, "build-manifest.rds")
@@ -434,24 +423,25 @@ cat("[prepare-data] Rendering polar figures for all species...\n")
 suppressPackageStartupMessages({
   library(ggplot2)
 })
-source("_R/timeseries-plotting.R")
 
 polar_year_range <- c(POLAR_YEAR_CUTOFF, max(allcell_year_range))
 
 species_figs_dir <- file.path(cache_dir, "species_figs")
 dir.create(species_figs_dir, showWarnings = FALSE, recursive = TRUE)
 
+overwrite_polar <- isTRUE(Sys.getenv("OVERWRITE_POLAR") == "1")
 n_polar_written <- 0L
 for (sp_name in names(timeseries_cache)) {
   out_path <- file.path(species_figs_dir, paste0(sp_name, "_polar.png"))
-  if (!file.exists(out_path)) {
+  if (overwrite_polar || !file.exists(out_path)) {
     tryCatch({
-      p <- build_polar_figure(
+      p <- build_grouped_polar_figure(
         polar_data = timeseries_cache[[sp_name]]$polar_data,
         sp_name    = sp_name,
         year_range = polar_year_range
       )
-      ggplot2::ggsave(out_path, plot = p, width = 8, height = 8, dpi = 240)
+      # Compact square so theme fonts stay legible when the card scales the PNG down
+      ggplot2::ggsave(out_path, plot = p, width = 6.5, height = 6.5, dpi = 150, bg = "white")
       n_polar_written <- n_polar_written + 1L
     }, error = function(e) {
       warning(sprintf("[prepare-data] Polar figure failed for %s: %s", sp_name, e$message))
