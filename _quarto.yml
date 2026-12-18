@@ -6,6 +6,8 @@ project:
     watch-inputs: false
   resources:
     - data/cell_species/
+    - data/cell_trend/
+    - data/species_catalogue.json
     - data/species_maps/
 
 # Dashboard appearance and layout

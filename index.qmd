@@ -356,7 +356,8 @@ default_species <- species_avail[1]
 # Named vector for the variable checkbox: label → code
 var_choices <- setNames(vars_avail, vapply(vars_avail, var_label, character(1)))
 
-# Species metadata passed to OJS for the dynamic species header
+# Species metadata — written to a static JSON file (not inlined via ojs_define)
+# so the published HTML stays small when the HE allowlist grows to ~80k species.
 species_display <- species_metadata |>
   dplyr::rename(
     Species       = spName,
@@ -364,7 +365,12 @@ species_display <- species_metadata |>
     Family        = dplyr::any_of("familyName"),
     `IUCN status` = dplyr::any_of("redlistCategory")
   )
-ojs_define(species_meta_data = species_display)
+
+species_catalogue_path <- file.path("data", "species_catalogue.json")
+jsonlite::write_json(species_display, species_catalogue_path, dataframe = "rows")
+site_catalogue_dir <- file.path("_site", "data")
+dir.create(site_catalogue_dir, recursive = TRUE, showWarnings = FALSE)
+file.copy(species_catalogue_path, site_catalogue_dir, overwrite = TRUE)
 
 # About the number of species and years for the home page
 n_species_total <- nrow(species_metadata)
@@ -573,9 +579,9 @@ panel_var_labels_r <- list(
   "precipitation__local_wettest"   = I(unname(vapply(c("precip__3__wettest_up", "precip__3__wettest_lo"), var_label, character(1))))
 )
 
-# Pass R vectors to the OJS layer so controls can be populated dynamically
+# Pass R vectors to the OJS layer so controls can be populated dynamically.
+# Species catalogue and cell-trend tables are static JSON (not inlined).
 ojs_define(
-  species_list       = species_avail,
   vars_list          = unname(var_choices),
   var_names          = names(var_choices),
   years_list         = years_avail,
@@ -585,6 +591,15 @@ ojs_define(
   panel_matrix       = panel_matrix_r,
   panel_var_labels   = panel_var_labels_r
 )
+```
+
+```{ojs}
+//| output: false
+// Species selector catalogue (fetched once; not inlined into index.html)
+species_catalogue = fetch("data/species_catalogue.json").then(r => {
+  if (!r.ok) throw new Error(`species_catalogue.json HTTP ${r.status}`);
+  return r.json();
+})
 ```
 
 ```{ojs}
@@ -601,18 +616,17 @@ viewof selected_species = {
   const TomSelectModule = await require("https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/js/tom-select.complete.min.js");
   const TomSelect = TomSelectModule.default ?? TomSelectModule;
 
-  const metaRows = transpose(species_meta_data);
-  const metadataBySpecies = new Map(metaRows.map(row => [row.Species, row]));
+  const metaRows = await species_catalogue;
   const normalizeTaxon = value => value == null || String(value).trim() === ""
     ? "Unknown"
     : String(value);
-  const catalogue = species_list.map(species => {
-    const metadata = metadataBySpecies.get(species) ?? {};
+  const catalogue = metaRows.map(row => {
+    const species = row.Species;
     return {
       value: species,
-      text: species.replace(/_/g, " "),
-      order: normalizeTaxon(metadata.Order),
-      family: normalizeTaxon(metadata.Family)
+      text: String(species).replace(/_/g, " "),
+      order: normalizeTaxon(row.Order),
+      family: normalizeTaxon(row.Family)
     };
   });
   const orders = [...new Set(catalogue.map(row => row.order))]
@@ -821,7 +835,8 @@ viewof selected_panels = makePanelCheckboxGrid({
 ```{ojs}
 //| echo: false
 {
-  const meta = transpose(species_meta_data).filter(row => row.Species === selected_species)[0];
+  const rows = await species_catalogue;
+  const meta = rows.find(row => row.Species === selected_species);
   if (!meta) return html`<div></div>`;
   const sp = (meta.Species || "").replace(/_/g, " ");
   return html`<div style="padding:6px 16px;display:flex;align-items:center;gap:24px;">
@@ -922,7 +937,8 @@ species_range_map = {
     "SQUAMATA","TESTUDINES","CROCODYLIA","RHYNCHOCEPHALIA", // reptiles
     "ANURA","CAUDATA","GYMNOPHIONA"                         // amphibians
   ]);
-  const spMeta = transpose(species_meta_data).filter(row => row.Species === selected_species)[0];
+  const catalogueRows = await species_catalogue;
+  const spMeta = catalogueRows.find(row => row.Species === selected_species);
   if (RESTRICTED_ORDERS.has(spMeta?.Order)) {
     const msg = DOM.element("p");
     msg.innerHTML = `Sorry, the IUCN data use agreement does not permit showing the range of this species &mdash; see <a href="https://www.iucnredlist.org/terms/terms-of-use" target="_blank" rel="noopener">IUCN terms of use (§ No Reposting or Redistribution)</a>.`;
@@ -1400,22 +1416,87 @@ clicked_cell = Generators.observe(notify => {
 ### Cell trend over time {height="240px"}
 
 ```{r cell-trend-data, include=FALSE}
-# Build per-variable cell trend (species count per cell × year × variable).
-# Computed directly from exposure_df so we don't need to re-run prepare-data.
+# Per-year cell×variable trend files (species counts). Kept out of ojs_define
+# so index.html stays small; OJS fetches on first map click and caches.
+cell_trend_dir <- "data/cell_trend"
+dir.create(cell_trend_dir, recursive = TRUE, showWarnings = FALSE)
+
 cell_trend_by_var <- exposure_df |>
   dplyr::filter(!is.na(cell), cell >= 1, cell <= terra::ncell(tpl)) |>
   dplyr::mutate(var = vapply(as.character(var), var_label, character(1))) |>
   dplyr::distinct(spName, cell, year, var) |>
   dplyr::count(cell, year, var, name = "n_species_exposed")
-ojs_define(cell_trend_data = cell_trend_by_var)
+
+trend_years <- sort(unique(cell_trend_by_var$year[cell_trend_by_var$year > 2010L]))
+# Drop stale year files from a previous build
+old_trend <- list.files(cell_trend_dir, pattern = "^trend_\\d{4}\\.json$", full.names = TRUE)
+if (length(old_trend)) file.remove(old_trend)
+
+for (yr in trend_years) {
+  yr_data <- cell_trend_by_var |>
+    dplyr::filter(year == yr) |>
+    dplyr::transmute(c = as.integer(cell), v = var, n = as.integer(n_species_exposed))
+  jsonlite::write_json(
+    yr_data,
+    file.path(cell_trend_dir, sprintf("trend_%d.json", yr)),
+    dataframe = "rows",
+    auto_unbox = TRUE
+  )
+}
+
+site_cell_trend_dir <- file.path("_site", cell_trend_dir)
+dir.create(site_cell_trend_dir, recursive = TRUE, showWarnings = FALSE)
+file.copy(
+  list.files(cell_trend_dir, full.names = TRUE),
+  site_cell_trend_dir,
+  overwrite = TRUE
+)
+```
+
+```{ojs}
+//| output: false
+// Lazy-load + cache all post-2010 trend year files on first cell click.
+cellTrendLoader = (() => {
+  let promise = null;
+  return () => {
+    if (!promise) {
+      promise = (async () => {
+        const years = years_list.map(Number).filter(y => y > 2010);
+        const entries = await Promise.all(years.map(async year => {
+          try {
+            const resp = await fetch(`data/cell_trend/trend_${year}.json`);
+            if (!resp.ok) return [year, []];
+            return [year, await resp.json()];
+          } catch (e) {
+            return [year, []];
+          }
+        }));
+        // Index by cell for O(1) click lookup: cell -> [{year, var, n_species_exposed}]
+        const byCell = new Map();
+        for (const [year, rows] of entries) {
+          for (const row of rows) {
+            if (!byCell.has(row.c)) byCell.set(row.c, []);
+            byCell.get(row.c).push({
+              year,
+              var: row.v,
+              n_species_exposed: row.n
+            });
+          }
+        }
+        return byCell;
+      })();
+    }
+    return promise;
+  };
+})()
 ```
 
 ```{ojs}
 //| output: false
 cell_trend_filtered = {
   if (clicked_cell === "") return [];
-  const raw = transpose(cell_trend_data)
-    .filter(d => d.cell === Number(clicked_cell))
+  const byCell = await cellTrendLoader();
+  const raw = (byCell.get(Number(clicked_cell)) ?? [])
     .filter(d => hotspot_vars.includes(d.var));
   // Build lookup: "year|var" -> n_species_exposed
   const lookup = new Map(raw.map(d => [`${d.year}|${d.var}`, d.n_species_exposed]));
