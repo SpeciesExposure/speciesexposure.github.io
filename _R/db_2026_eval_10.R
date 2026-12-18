@@ -5,7 +5,7 @@
 #   1) Ensure HE allowlist exists (paper 25% rule, 2025|2026)
 #   2) Pick a diverse 10-species subset (includes Cisticola_ruficeps when HE)
 #   3) Run prepare-data for that subset (caches + grouped polar PNGs)
-#   4) Render 2026 panel PNGs (annual temp + 4 local seasons; precip__12 deferred)
+#   4) Render 2026 panel PNGs (annual temp/precip + 4 local seasons)
 #
 # Usage:
 #   Rscript _R/db_2026_eval_10.R
@@ -105,8 +105,7 @@ manifest <- list(
   figures = figs,
   notes = c(
     "Grouped polar summary (_polar.png)",
-    "Panels: temperature__annual + four local-season qs panels",
-    "precip__12 annual climate panel deferred"
+    "Panels: temperature__annual + precipitation__annual (precip__12.qs) + four local-season qs panels"
   )
 )
 manifest_path <- file.path(cache_dir, "eval-10-manifest.rds")

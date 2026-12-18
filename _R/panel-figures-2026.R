@@ -1,8 +1,8 @@
 # =============================================================================
 # panel-figures-2026.R
 #
-# 2026 panel builders: annual temp GeoTIFF + local-season qs tables.
-# Annual precip (precip__12.tif) is deferred — not in PANEL_CONFIG_2026 yet.
+# 2026 panel builders: annual temp GeoTIFF + climate qs tables
+# (annual precip + local seasons from data/seasonal-climate-2026/).
 #
 # Reuses KDE helpers from panel-figures.R.
 # =============================================================================

@@ -543,8 +543,7 @@ var_label_colors_r <- setNames(
 # Must stay in sync with PANEL_CONFIG_2026 in _R/exposure-catalogue-2026.R.
 # Pass as a data.frame so ojs_define() ships it in column-major form and
 # OJS `transpose()` can rehydrate the row records.
-# Note: precipitation__annual is listed for UI symmetry but the climate cube
-# (precip__12.tif) is deferred — PNGs will be missing until that asset lands.
+# precipitation__annual uses precip__12.qs from the seasonal-climate-2026 release.
 panel_matrix_r <- data.frame(
   family      = c("Temperature", "Temperature", "Temperature",
                   "Precipitation", "Precipitation", "Precipitation"),
@@ -1117,7 +1116,7 @@ viewof hotspot_year = Inputs.select(
 //| echo: false
 viewof selected_hotspot_panels = makePanelCheckboxGrid({
   defaults: ["temperature__local_warmest", "temperature__annual", "temperature__local_coldest",
-             "precipitation__local_wettest", "precipitation__local_driest"],
+             "precipitation__local_wettest", "precipitation__annual", "precipitation__local_driest"],
   label: "Variables"
 })
 ```
