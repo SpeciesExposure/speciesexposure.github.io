@@ -27,28 +27,36 @@ PERIOD_COLOURS <- c(
   "Recent observed"     = "#d73027"    # red
 )
 
-# Colour palette per variable – reds for temperature, blues for precipitation
+# Colour palette per variable (2026 12-variable catalogue)
 VAR_COLOURS <- c(
-  temp__12_up       = "#d73027",
-  temp__12_lo       = "#fc8d59",
-  temp__3__max_up   = "#fdae61",
-  temp__3__min_lo   = "#f46d43",
-  precip__12_up     = "#313695",
-  precip__12_lo     = "#4575b4",
-  precip__3__max_up = "#74add1",
-  precip__3__min_lo = "#abd9e9"
+  temp__12_up            = "#d73027",
+  temp__12_lo            = "#4575b4",
+  precip__12_up          = "#1a9850",
+  precip__12_lo          = "#8c510a",
+  temp__3__warmest_up    = "#f46d43",
+  temp__3__warmest_lo    = "#a50026",
+  temp__3__coldest_up    = "#fdae61",
+  temp__3__coldest_lo    = "#74add1",
+  precip__3__wettest_up  = "#33a02c",
+  precip__3__wettest_lo  = "#006d2c",
+  precip__3__driest_up   = "#a6d96a",
+  precip__3__driest_lo   = "#fdcc8a"
 )
 
-# Human-readable variable labels (matches VAR_LABELS in app.R)
+# Human-readable variable labels (2026 local-season codes)
 VAR_LABELS <- c(
-  temp__12_up       = "Temp: annual upper extreme",
-  temp__12_lo       = "Temp: annual lower extreme",
-  temp__3__max_up   = "Temp: seasonal max upper",
-  temp__3__min_lo   = "Temp: seasonal min lower",
-  precip__12_up     = "Precip: annual upper extreme",
-  precip__12_lo     = "Precip: annual lower extreme",
-  precip__3__max_up = "Precip: seasonal max upper",
-  precip__3__min_lo = "Precip: seasonal min lower"
+  temp__12_up            = "Temp: annual upper extreme",
+  temp__12_lo            = "Temp: annual lower extreme",
+  precip__12_up          = "Precip: annual upper extreme",
+  precip__12_lo          = "Precip: annual lower extreme",
+  temp__3__warmest_up    = "Temp: local warmest 3 mo upper",
+  temp__3__warmest_lo    = "Temp: local warmest 3 mo lower",
+  temp__3__coldest_up    = "Temp: local coldest 3 mo upper",
+  temp__3__coldest_lo    = "Temp: local coldest 3 mo lower",
+  precip__3__wettest_up  = "Precip: local wettest 3 mo upper",
+  precip__3__wettest_lo  = "Precip: local wettest 3 mo lower",
+  precip__3__driest_up   = "Precip: local driest 3 mo upper",
+  precip__3__driest_lo   = "Precip: local driest 3 mo lower"
 )
 
 # Helper: translate raw variable codes to display labels
@@ -514,13 +522,25 @@ build_polar_figure <- function(polar_data, sp_name, year_range) {
   ref_pcts    <- c(25, 50, 75, 100)
   max_display <- 100
   inner_r     <- 25
-  label_r     <- max_display * 1.05
+  # Keep spoke labels outside the 100% ring so value text never sits on them
+  label_r     <- max_display * 1.18
 
-  polar_df <- polar_df |> dplyr::mutate(r_pos = pct_range)
+  # High bars (common for 1-cell ranges at 100%): put the % label inside the
+  # wedge. Low bars: keep the label just beyond the tip.
+  polar_df <- polar_df |>
+    dplyr::mutate(
+      r_pos = pct_range,
+      value_y = dplyr::if_else(
+        pct_range >= 70,
+        pmax(pct_range * 0.55, inner_r + 8),
+        pct_range + max_display * 0.05
+      ),
+      value_col = dplyr::if_else(pct_range >= 70, "white", "grey20")
+    )
 
   grp_labels <- tibble::tibble(
     x     = c(2.5, 7.5),
-    y     = label_r * 1.08,
+    y     = label_r * 1.10,
     label = c("TEMPERATURE", "PRECIPITATION"),
     col   = c("#d73027", "#4575b4")
   )
@@ -542,15 +562,19 @@ build_polar_figure <- function(polar_data, sp_name, year_range) {
     ) +
     ggplot2::geom_segment(
       data = tibble::tibble(xb = c(0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5)),
-      ggplot2::aes(x = xb, xend = xb, y = 0, yend = label_r * 0.88),
+      ggplot2::aes(x = xb, xend = xb, y = 0, yend = max_display),
       colour = "grey50", linewidth = 0.35, inherit.aes = FALSE
     ) +
     ggplot2::geom_col(ggplot2::aes(fill = fill_col), width = 0.82,
                       colour = "white", linewidth = 0.25, na.rm = TRUE) +
     ggplot2::geom_text(
       data = dplyr::filter(polar_df, pct_range > 0),
-      ggplot2::aes(label = sprintf("%.1f%%", pct_range), y = r_pos + max_display * 0.04),
-      size = 5, colour = "grey20"
+      ggplot2::aes(
+        label = sprintf("%.1f%%", pct_range),
+        y = value_y,
+        colour = value_col
+      ),
+      size = 4.5, fontface = "bold"
     ) +
     ggplot2::geom_text(
       data = dplyr::filter(polar_df, !is.na(group)),
@@ -566,7 +590,7 @@ build_polar_figure <- function(polar_data, sp_name, year_range) {
     ggplot2::scale_fill_identity(na.value = NA) +
     ggplot2::scale_colour_identity() +
     ggplot2::scale_x_continuous(limits = c(0.5, n_s + 0.5), breaks = NULL) +
-    ggplot2::scale_y_continuous(limits = c(0, label_r * 1.14), expand = c(0, 0)) +
+    ggplot2::scale_y_continuous(limits = c(0, label_r * 1.16), expand = c(0, 0)) +
     ggplot2::labs(
       title = sprintf("%s \u2014 %% of range exposed by variable in %d",
                       gsub("_", " ", sp_name), year_range[2])

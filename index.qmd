@@ -1,5 +1,5 @@
 ---
-title: "Species Exposure Dashboard"
+title: "Species Exposure Dashboard 2026"
 format:
   dashboard:
     nav-buttons:
@@ -84,7 +84,7 @@ format:
    The dashboard runs in scrolling layout so fr row-height units have no effect;
    each row sizes to its content.  Cap the polar+map row cards directly instead. */
 #species-explorer .sidebar-content > .bslib-grid > .bslib-grid > .bslib-grid:nth-child(2) .bslib-card {
-  max-height: 420px !important;
+  max-height: 500px !important;
 }
 
 /* Tighten spacing between rows in Species Explorer */
@@ -300,44 +300,63 @@ tpl <- terra::rast("data/landTemplate.tif")
 # Shared constants
 # ---------------------------------------------------------------------------
 
-# Human-readable labels for climate variable codes
+# Human-readable labels for climate variable codes (2026 local-season catalogue).
+# Legacy 2025 seasonal codes kept so older caches still render.
 VAR_LABELS <- c(
-  temp__12_up       = "Temperature: annual upper extreme",
-  temp__12_lo       = "Temperature: annual lower extreme",
-  temp__3__max_up   = "Temperature: seasonal max upper extreme",
-  temp__3__min_lo   = "Temperature: seasonal min lower extreme",
-  precip__12_up     = "Precipitation: annual upper extreme",
-  precip__12_lo     = "Precipitation: annual lower extreme",
-  precip__3__max_up = "Precipitation: seasonal max upper extreme",
-  precip__3__min_lo = "Precipitation: seasonal min lower extreme"
+  temp__12_up            = "Temperature: annual upper extreme",
+  temp__12_lo            = "Temperature: annual lower extreme",
+  precip__12_up          = "Precipitation: annual upper extreme",
+  precip__12_lo          = "Precipitation: annual lower extreme",
+  temp__3__warmest_up    = "Temperature: local warmest 3 mo upper",
+  temp__3__warmest_lo    = "Temperature: local warmest 3 mo lower",
+  temp__3__coldest_up    = "Temperature: local coldest 3 mo upper",
+  temp__3__coldest_lo    = "Temperature: local coldest 3 mo lower",
+  precip__3__wettest_up  = "Precipitation: local wettest 3 mo upper",
+  precip__3__wettest_lo  = "Precipitation: local wettest 3 mo lower",
+  precip__3__driest_up   = "Precipitation: local driest 3 mo upper",
+  precip__3__driest_lo   = "Precipitation: local driest 3 mo lower",
+  # legacy 2025 codes
+  temp__3__max_up        = "Temperature: seasonal max upper extreme",
+  temp__3__min_lo        = "Temperature: seasonal min lower extreme",
+  precip__3__max_up      = "Precipitation: seasonal max upper extreme",
+  precip__3__min_lo      = "Precipitation: seasonal min lower extreme"
 )
 
 # Colours for each climate variable (for map overlays and legends)
 VAR_COLORS <- c(
-  temp__12_up       = "#d73027",
-  temp__12_lo       = "#4575b4",
-  temp__3__max_up   = "#f46d43",
-  temp__3__min_lo   = "#313695",
-  precip__12_up     = "#1a9850",
-  precip__12_lo     = "#9400D3",
-  precip__3__max_up = "#33a02c",
-  precip__3__min_lo = "#6a0dad"
+  temp__12_up            = "#d73027",
+  temp__12_lo            = "#4575b4",
+  precip__12_up          = "#1a9850",
+  precip__12_lo          = "#8c510a",
+  temp__3__warmest_up    = "#f46d43",
+  temp__3__warmest_lo    = "#a50026",
+  temp__3__coldest_up    = "#fdae61",
+  temp__3__coldest_lo    = "#74add1",
+  precip__3__wettest_up  = "#33a02c",
+  precip__3__wettest_lo  = "#006d2c",
+  precip__3__driest_up   = "#a6d96a",
+  precip__3__driest_lo   = "#fdcc8a",
+  # legacy 2025 codes
+  temp__3__max_up        = "#f46d43",
+  temp__3__min_lo        = "#313695",
+  precip__3__max_up      = "#33a02c",
+  precip__3__min_lo      = "#6a0dad"
 )
 
 # Helper: translate a variable code to its display label
 var_label <- function(v) {
-  lab <- VAR_LABELS[as.character(v)]
+  lab <- unname(VAR_LABELS[as.character(v)])
   dplyr::if_else(is.na(lab), as.character(v), lab)
 }
 
-# Helper: translate a variable code to its map colour
+# Helper: translate a variable code to its map colour (never errors on unknown codes)
 var_colour <- function(v) {
-  col <- VAR_COLORS[as.character(v)]
+  col <- unname(VAR_COLORS[as.character(v)])
   dplyr::if_else(is.na(col), "#e41a1c", col)
 }
 
 # Most recent year in the data (data always lags by ~1 year)
-RECENT_YEAR   <- max(years_avail)           # e.g. 2025
+RECENT_YEAR   <- max(years_avail)           # e.g. 2026
 RECENT_CUTOFF <- 2023L                      # first year of "Recent observed" period
 hotspot_years <- RECENT_CUTOFF:RECENT_YEAR  # years shown in Hotspot Explorer
 
@@ -348,7 +367,8 @@ default_species <- species_avail[1]
 # Named vector for the variable checkbox: label → code
 var_choices <- setNames(vars_avail, vapply(vars_avail, var_label, character(1)))
 
-# Species metadata passed to OJS for the dynamic species header
+# Species metadata — written to a static JSON file (not inlined via ojs_define)
+# so the published HTML stays small when the HE allowlist grows to ~80k species.
 species_display <- species_metadata |>
   dplyr::rename(
     Species       = spName,
@@ -356,7 +376,12 @@ species_display <- species_metadata |>
     Family        = dplyr::any_of("familyName"),
     `IUCN status` = dplyr::any_of("redlistCategory")
   )
-ojs_define(species_meta_data = species_display)
+
+species_catalogue_path <- file.path("data", "species_catalogue.json")
+jsonlite::write_json(species_display, species_catalogue_path, dataframe = "rows")
+site_catalogue_dir <- file.path("_site", "data")
+dir.create(site_catalogue_dir, recursive = TRUE, showWarnings = FALSE)
+file.copy(species_catalogue_path, site_catalogue_dir, overwrite = TRUE)
 
 # About the number of species and years for the home page
 n_species_total <- nrow(species_metadata)
@@ -374,13 +399,13 @@ year_max        <- max(years_avail)
 ```{=html}
 <div style="max-width:680px; padding: 1.5rem 0.5rem;">
 
-<h2 style="margin-top:0.2rem;">Species Exposure Dashboard</h2>
+<h2 style="margin-top:0.2rem;">Species Exposure Dashboard 2026</h2>
 
 <p style="font-size:1.05rem; line-height:1.6;">
 This dashboard tracks how much of each species' geographic range has been
 exposed to <strong>extreme climate events</strong> — temperatures and
 precipitation outside the historical baseline — using ERA5 reanalysis data
-from 1940 to the present.
+from 1941 through 2026 (year 2026 = October 2025–September 2026).
 </p>
 
 <hr style="margin: 1.2rem 0;">
@@ -406,17 +431,21 @@ from 1940 to the present.
 <hr style="margin: 1.2rem 0;">
 
 <h4>Climate variables tracked</h4>
-<p>Eight ERA5-derived extremes, covering both tails of temperature and
-precipitation at annual and seasonal timescales:</p>
+<p>Twelve ERA5-derived extremes, covering both tails of temperature and
+precipitation at annual and local-season timescales:</p>
 <ul style="line-height:1.8; columns:2; column-gap:2rem;">
   <li>High temperature (annual)</li>
   <li>Low temperature (annual)</li>
-  <li>High temperature (warmest 3 months)</li>
-  <li>Low temperature (coldest 3 months)</li>
+  <li>High temperature (local warmest 3 months)</li>
+  <li>Low temperature (local warmest 3 months)</li>
+  <li>High temperature (local coldest 3 months)</li>
+  <li>Low temperature (local coldest 3 months)</li>
   <li>High precipitation (annual)</li>
   <li>Low precipitation (annual)</li>
-  <li>High precipitation (wettest 3 months)</li>
-  <li>Low precipitation (driest 3 months)</li>
+  <li>High precipitation (local wettest 3 months)</li>
+  <li>Low precipitation (local wettest 3 months)</li>
+  <li>High precipitation (local driest 3 months)</li>
+  <li>Low precipitation (local driest 3 months)</li>
 </ul>
 
 <hr style="margin: 1.2rem 0;">
@@ -485,7 +514,7 @@ htmltools::tagList(
       ),
       htmltools::tags$div(
         style = "font-size:2rem; font-weight:700; color:#d73027; line-height:1.1;",
-        "8"
+        as.character(length(vars_avail))
       ),
       htmltools::tags$div(
         style = "font-size:0.85rem; color:#555; margin-top:0.2rem;",
@@ -523,51 +552,53 @@ range has been exposed to extreme climate events through time.
 # Sidebar controls are standard Quarto/HTML inputs connected to
 # ojs (Observable JS) reactive blocks below via `ojs_define()`.
 
-# Colour map: display label → hex, matching VAR_COLORS
+# Colour map: display label → hex, matching VAR_COLORS.
+# Use [ ] (not [[ ]]) so unknown codes return NA instead of erroring.
 var_label_colors_r <- setNames(
   vapply(unname(var_choices), function(code) {
-    col <- VAR_COLORS[[code]]; if (is.na(col)) "#cccccc" else col
+    col <- unname(VAR_COLORS[as.character(code)])
+    if (length(col) != 1L || is.na(col)) "#cccccc" else col
   }, character(1)),
   names(var_choices)
 )
 
 # Panel matrix for the Species-Explorer figure selector (variable x aggregation)
-# Must stay in sync with PANEL_SLUG_MAP / RASTER_CONFIG in _R/panel-figures.R.
+# Must stay in sync with PANEL_CONFIG_2026 in _R/exposure-catalogue-2026.R.
 # Pass as a data.frame so ojs_define() ships it in column-major form and
 # OJS `transpose()` can rehydrate the row records.
+# precipitation__annual uses precip__12.qs from the seasonal-climate-2026 release.
 panel_matrix_r <- data.frame(
-  family      = c("Temperature",   "Temperature",   "Temperature",
+  family      = c("Temperature", "Temperature", "Temperature",
                   "Precipitation", "Precipitation", "Precipitation"),
-  family_slug = c("temperature",   "temperature",   "temperature",
+  family_slug = c("temperature", "temperature", "temperature",
                   "precipitation", "precipitation", "precipitation"),
-  agg         = c("Seasonal max", "Annual", "Seasonal min",
-                  "Seasonal max", "Annual", "Seasonal min"),
-  agg_slug    = c("seasonal_max", "annual", "seasonal_min",
-                  "seasonal_max", "annual", "seasonal_min"),
-  slug        = c("temperature__seasonal_max",   "temperature__annual",   "temperature__seasonal_min",
-                  "precipitation__seasonal_max", "precipitation__annual", "precipitation__seasonal_min"),
+  agg         = c("Local coldest", "Annual", "Local warmest",
+                  "Local driest", "Annual", "Local wettest"),
+  agg_slug    = c("local_coldest", "annual", "local_warmest",
+                  "local_driest", "annual", "local_wettest"),
+  slug        = c("temperature__local_coldest", "temperature__annual", "temperature__local_warmest",
+                  "precipitation__local_driest", "precipitation__annual", "precipitation__local_wettest"),
   stringsAsFactors = FALSE
 )
 
 # Mapping from panel slug -> array of underlying variable *labels* (e.g.
 # "Temperature: annual upper extreme"). Used by the Hotspot Explorer to
 # translate the shared 2x3 panel-selection grid into the set of variable
-# labels its cell_trend / cell_species filters expect. Mirrors RASTER_CONFIG
-# (up_var + lo_var) in _R/panel-figures.R.
+# labels its cell_trend / cell_species filters expect.
 # I() wraps each entry so jsonlite serializes length-1 vectors as JS arrays
 # (not unboxed scalar strings, which would break OJS flatMap downstream).
 panel_var_labels_r <- list(
-  "temperature__seasonal_max"   = I(unname(vapply(c("temp__3__max_up"),                var_label, character(1)))),
-  "temperature__annual"         = I(unname(vapply(c("temp__12_up", "temp__12_lo"),     var_label, character(1)))),
-  "temperature__seasonal_min"   = I(unname(vapply(c("temp__3__min_lo"),                var_label, character(1)))),
-  "precipitation__seasonal_max" = I(unname(vapply(c("precip__3__max_up"),              var_label, character(1)))),
-  "precipitation__annual"       = I(unname(vapply(c("precip__12_up", "precip__12_lo"), var_label, character(1)))),
-  "precipitation__seasonal_min" = I(unname(vapply(c("precip__3__min_lo"),              var_label, character(1))))
+  "temperature__local_coldest"     = I(unname(vapply(c("temp__3__coldest_up", "temp__3__coldest_lo"), var_label, character(1)))),
+  "temperature__annual"            = I(unname(vapply(c("temp__12_up", "temp__12_lo"), var_label, character(1)))),
+  "temperature__local_warmest"     = I(unname(vapply(c("temp__3__warmest_up", "temp__3__warmest_lo"), var_label, character(1)))),
+  "precipitation__local_driest"    = I(unname(vapply(c("precip__3__driest_up", "precip__3__driest_lo"), var_label, character(1)))),
+  "precipitation__annual"          = I(unname(vapply(c("precip__12_up", "precip__12_lo"), var_label, character(1)))),
+  "precipitation__local_wettest"   = I(unname(vapply(c("precip__3__wettest_up", "precip__3__wettest_lo"), var_label, character(1))))
 )
 
-# Pass R vectors to the OJS layer so controls can be populated dynamically
+# Pass R vectors to the OJS layer so controls can be populated dynamically.
+# Species catalogue and cell-trend tables are static JSON (not inlined).
 ojs_define(
-  species_list       = species_avail,
   vars_list          = unname(var_choices),
   var_names          = names(var_choices),
   years_list         = years_avail,
@@ -577,6 +608,15 @@ ojs_define(
   panel_matrix       = panel_matrix_r,
   panel_var_labels   = panel_var_labels_r
 )
+```
+
+```{ojs}
+//| output: false
+// Species selector catalogue (fetched once; not inlined into index.html)
+species_catalogue = fetch("data/species_catalogue.json").then(r => {
+  if (!r.ok) throw new Error(`species_catalogue.json HTTP ${r.status}`);
+  return r.json();
+})
 ```
 
 ```{ojs}
@@ -593,18 +633,17 @@ viewof selected_species = {
   const TomSelectModule = await require("https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/js/tom-select.complete.min.js");
   const TomSelect = TomSelectModule.default ?? TomSelectModule;
 
-  const metaRows = transpose(species_meta_data);
-  const metadataBySpecies = new Map(metaRows.map(row => [row.Species, row]));
+  const metaRows = await species_catalogue;
   const normalizeTaxon = value => value == null || String(value).trim() === ""
     ? "Unknown"
     : String(value);
-  const catalogue = species_list.map(species => {
-    const metadata = metadataBySpecies.get(species) ?? {};
+  const catalogue = metaRows.map(row => {
+    const species = row.Species;
     return {
       value: species,
-      text: species.replace(/_/g, " "),
-      order: normalizeTaxon(metadata.Order),
-      family: normalizeTaxon(metadata.Family)
+      text: String(species).replace(/_/g, " "),
+      order: normalizeTaxon(row.Order),
+      family: normalizeTaxon(row.Family)
     };
   });
   const orders = [...new Set(catalogue.map(row => row.order))]
@@ -728,8 +767,9 @@ viewof selected_species = {
 // `input` events on change).
 makePanelCheckboxGrid = function({ defaults = [], label = "Figures" } = {}) {
   const rows = transpose(panel_matrix);
-  const families = ["Temperature", "Precipitation"];
-  const aggs     = ["Seasonal max", "Annual", "Seasonal min"];
+  // Derive headers from the panel matrix so 2026 local-season labels stay in sync
+  const families = [...new Set(rows.map(r => r.family))];
+  const aggs = [...new Set(rows.map(r => r.agg))];
   const defaultSet = new Set(defaults);
 
   const wrapper = document.createElement("div");
@@ -804,7 +844,7 @@ viewof selected_panels = makePanelCheckboxGrid({
 
 ---
 
-*Data: historical observations up to 2025*
+*Data: historical observations through 2026*
 
 ## Species
 
@@ -813,7 +853,8 @@ viewof selected_panels = makePanelCheckboxGrid({
 ```{ojs}
 //| echo: false
 {
-  const meta = transpose(species_meta_data).filter(row => row.Species === selected_species)[0];
+  const rows = await species_catalogue;
+  const meta = rows.find(row => row.Species === selected_species);
   if (!meta) return html`<div></div>`;
   const sp = (meta.Species || "").replace(/_/g, " ");
   return html`<div style="padding:6px 16px;display:flex;align-items:center;gap:24px;">
@@ -825,9 +866,9 @@ viewof selected_panels = makePanelCheckboxGrid({
 }
 ```
 
-### Row {height="420px"}
+### Row {height="500px"}
 
-#### Polar {width="40%"}
+#### Polar {width="45%"}
 
 ```{ojs}
 //| echo: false
@@ -840,7 +881,7 @@ viewof selected_panels = makePanelCheckboxGrid({
 
   const img = DOM.element("img");
   img.src = `data/species_figs/${sp}_polar.png`;
-  img.style.cssText = "max-width:100%;max-height:160px;object-fit:contain;display:block;";
+  img.style.cssText = "max-width:100%;max-height:420px;object-fit:contain;display:block;";
   img.onerror = () => {
     const msg = DOM.element("p");
     msg.textContent = "Polar figure not yet built \u2014 run the build step.";
@@ -885,7 +926,7 @@ viewof selected_panels = makePanelCheckboxGrid({
 }
 ```
 
-#### Range map {width="60%"}
+#### Range map {width="55%"}
 
 ```{ojs}
 //| echo: false
@@ -914,7 +955,8 @@ species_range_map = {
     "SQUAMATA","TESTUDINES","CROCODYLIA","RHYNCHOCEPHALIA", // reptiles
     "ANURA","CAUDATA","GYMNOPHIONA"                         // amphibians
   ]);
-  const spMeta = transpose(species_meta_data).filter(row => row.Species === selected_species)[0];
+  const catalogueRows = await species_catalogue;
+  const spMeta = catalogueRows.find(row => row.Species === selected_species);
   if (RESTRICTED_ORDERS.has(spMeta?.Order)) {
     const msg = DOM.element("p");
     msg.innerHTML = `Sorry, the IUCN data use agreement does not permit showing the range of this species &mdash; see <a href="https://www.iucnredlist.org/terms/terms-of-use" target="_blank" rel="noopener">IUCN terms of use (§ No Reposting or Redistribution)</a>.`;
@@ -951,7 +993,7 @@ species_range_map = {
   const renderer = L.canvas({ padding: 0.5 });
   const bounds = [];
 
-  // Colour: 1 variable = blue, 8 variables = red
+  // Colour: 1 variable = blue, many variables = red
   const varColor = (v) => {
     const t = Math.min((v - 1) / 7, 1);
     const r = Math.round(t * 215 + (1 - t) * 49);
@@ -1068,7 +1110,7 @@ ojs_define(has_species_figs = file.exists("data/species_figs"))
   const cap = DOM.element("div");
   cap.style.cssText = "flex:0 0 auto;font-size:0.78rem;line-height:1.55;color:#444;padding:0.6rem 1rem 0.4rem;border-top:1px solid #dee2e6;margin-top:4px;";
   cap.innerHTML = `<strong>Figure.</strong>
-Per-cell climate exposure across the geographic range of the selected species, 1941\u20132025.
+Per-cell climate exposure across the geographic range of the selected species, 1941\u20132026.
 Each selected panel shows one ERA5-derived variable (temperature or precipitation) at one temporal aggregation (annual or warmest/coldest 3-month season).
 <strong>Left sub-panel \u2014 Value \u00d7 time heatmap.</strong>
 Year (x-axis) vs. the per-cell variable value (y-axis); tile fill encodes the percentile of that value under the historical empirical CDF (1941\u20132022), pooled across all range cells.
@@ -1107,8 +1149,8 @@ viewof hotspot_year = Inputs.select(
 ```{ojs}
 //| echo: false
 viewof selected_hotspot_panels = makePanelCheckboxGrid({
-  defaults: ["temperature__seasonal_max", "temperature__annual", "temperature__seasonal_min",
-             "precipitation__seasonal_max", "precipitation__annual", "precipitation__seasonal_min"],
+  defaults: ["temperature__local_warmest", "temperature__annual", "temperature__local_coldest",
+             "precipitation__local_wettest", "precipitation__annual", "precipitation__local_driest"],
   label: "Variables"
 })
 ```
@@ -1392,22 +1434,87 @@ clicked_cell = Generators.observe(notify => {
 ### Cell trend over time {height="240px"}
 
 ```{r cell-trend-data, include=FALSE}
-# Build per-variable cell trend (species count per cell × year × variable).
-# Computed directly from exposure_df so we don't need to re-run prepare-data.
+# Per-year cell×variable trend files (species counts). Kept out of ojs_define
+# so index.html stays small; OJS fetches on first map click and caches.
+cell_trend_dir <- "data/cell_trend"
+dir.create(cell_trend_dir, recursive = TRUE, showWarnings = FALSE)
+
 cell_trend_by_var <- exposure_df |>
   dplyr::filter(!is.na(cell), cell >= 1, cell <= terra::ncell(tpl)) |>
   dplyr::mutate(var = vapply(as.character(var), var_label, character(1))) |>
   dplyr::distinct(spName, cell, year, var) |>
   dplyr::count(cell, year, var, name = "n_species_exposed")
-ojs_define(cell_trend_data = cell_trend_by_var)
+
+trend_years <- sort(unique(cell_trend_by_var$year[cell_trend_by_var$year > 2010L]))
+# Drop stale year files from a previous build
+old_trend <- list.files(cell_trend_dir, pattern = "^trend_\\d{4}\\.json$", full.names = TRUE)
+if (length(old_trend)) file.remove(old_trend)
+
+for (yr in trend_years) {
+  yr_data <- cell_trend_by_var |>
+    dplyr::filter(year == yr) |>
+    dplyr::transmute(c = as.integer(cell), v = var, n = as.integer(n_species_exposed))
+  jsonlite::write_json(
+    yr_data,
+    file.path(cell_trend_dir, sprintf("trend_%d.json", yr)),
+    dataframe = "rows",
+    auto_unbox = TRUE
+  )
+}
+
+site_cell_trend_dir <- file.path("_site", cell_trend_dir)
+dir.create(site_cell_trend_dir, recursive = TRUE, showWarnings = FALSE)
+file.copy(
+  list.files(cell_trend_dir, full.names = TRUE),
+  site_cell_trend_dir,
+  overwrite = TRUE
+)
+```
+
+```{ojs}
+//| output: false
+// Lazy-load + cache all post-2010 trend year files on first cell click.
+cellTrendLoader = (() => {
+  let promise = null;
+  return () => {
+    if (!promise) {
+      promise = (async () => {
+        const years = years_list.map(Number).filter(y => y > 2010);
+        const entries = await Promise.all(years.map(async year => {
+          try {
+            const resp = await fetch(`data/cell_trend/trend_${year}.json`);
+            if (!resp.ok) return [year, []];
+            return [year, await resp.json()];
+          } catch (e) {
+            return [year, []];
+          }
+        }));
+        // Index by cell for O(1) click lookup: cell -> [{year, var, n_species_exposed}]
+        const byCell = new Map();
+        for (const [year, rows] of entries) {
+          for (const row of rows) {
+            if (!byCell.has(row.c)) byCell.set(row.c, []);
+            byCell.get(row.c).push({
+              year,
+              var: row.v,
+              n_species_exposed: row.n
+            });
+          }
+        }
+        return byCell;
+      })();
+    }
+    return promise;
+  };
+})()
 ```
 
 ```{ojs}
 //| output: false
 cell_trend_filtered = {
   if (clicked_cell === "") return [];
-  const raw = transpose(cell_trend_data)
-    .filter(d => d.cell === Number(clicked_cell))
+  const byCell = await cellTrendLoader();
+  const raw = (byCell.get(Number(clicked_cell)) ?? [])
     .filter(d => hotspot_vars.includes(d.var));
   // Build lookup: "year|var" -> n_species_exposed
   const lookup = new Map(raw.map(d => [`${d.year}|${d.var}`, d.n_species_exposed]));
