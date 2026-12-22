@@ -13,4 +13,9 @@ if [ -L "$target_dir" ]; then
 fi
 
 mkdir -p "$target_dir"
-cp -alu "$source_dir/." "$target_dir/"
+
+# Quarto copies data/species_figs into _site as a resource. A later hard-link
+# sync must replace those copies (and any leftover dest files from a previous
+# render). GNU cp -l fails with "File exists" unless -f is set; -u is not
+# enough when the rebuilt source PNG is newer than the Quarto copy.
+cp -alf "$source_dir/." "$target_dir/"
