@@ -92,6 +92,42 @@ ALLCELL_SHARD_PATTERNS <- c(
 HE_YEARS_DEFAULT <- c(2025L, 2026L)
 HE_THRESHOLD_DEFAULT <- 0.25
 POLAR_YEAR_CUTOFF_2026 <- 2023L
+DASHBOARD_YEAR_2026 <- 2026L
+
+# 2025 seasonal codes. A cache built from that release still renders, but
+# Hotspot Explorer years stop at 2025 and the 2026 local-season panels stay empty.
+LEGACY_EXPOSURE_VARS_2025 <- c(
+  "temp__3__max_up", "temp__3__min_lo",
+  "precip__3__max_up", "precip__3__min_lo"
+)
+
+# Hotspot Explorer years are RECENT_CUTOFF:max(years). Stop a 2026-branded
+# render when the cache is still the 2025 release.
+assert_2026_exposure_release <- function(years, vars, source_label) {
+  years <- as.integer(years)
+  vars <- unique(as.character(vars))
+  max_year <- suppressWarnings(max(years, na.rm = TRUE))
+  missing_vars <- setdiff(EXPOSURE_VARS_2026, vars)
+  legacy_vars <- intersect(vars, LEGACY_EXPOSURE_VARS_2025)
+  year_ok <- is.finite(max_year) && max_year >= DASHBOARD_YEAR_2026
+  if (year_ok && !length(missing_vars) && !length(legacy_vars)) {
+    return(invisible(TRUE))
+  }
+  stop(
+    source_label, " is not the 2026 exposure release.\n",
+    "  max year: ", if (is.finite(max_year)) max_year else "none",
+    " (Hotspot Explorer needs ", DASHBOARD_YEAR_2026, ")\n",
+    if (length(missing_vars)) {
+      paste0("  missing 2026 variables: ", paste(missing_vars, collapse = ", "), "\n")
+    } else "",
+    if (length(legacy_vars)) {
+      paste0("  2025 variable codes still present: ", paste(legacy_vars, collapse = ", "), "\n")
+    } else "",
+    "Replace data/allExpForShiny.qs with the 2026 release and rebuild caches with ",
+    "Rscript _R/db_01_prepare-data.R before rendering.",
+    call. = FALSE
+  )
+}
 
 label_var_2026 <- function(var_code) {
   lab <- VAR_LABELS_2026[as.character(var_code)]

@@ -269,6 +269,7 @@ library(terra)
 
 # Source plotting helpers
 source("_R/timeseries-plotting.R")
+source("_R/exposure-catalogue-2026.R")
 
 # ---------------------------------------------------------------------------
 # Load pre-computed cache files
@@ -285,6 +286,13 @@ sp_trend      <- dashboard_data$sp_trend
 years_avail   <- dashboard_data$years_avail
 vars_avail    <- dashboard_data$vars_avail
 species_avail <- dashboard_data$species_avail
+# Hotspot Explorer years follow max(years_avail). Refuse a 2025 cache so the
+# year menu cannot silently stop at 2025 on a page titled for 2026.
+assert_2026_exposure_release(
+  years_avail,
+  vars_avail,
+  "data/exposure-dashboard.rds"
+)
 
 # Species metadata (name, order, family, IUCN status)
 species_metadata <- readRDS("data/species-metadata.rds")

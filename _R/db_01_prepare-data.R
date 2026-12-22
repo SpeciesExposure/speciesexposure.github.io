@@ -97,6 +97,11 @@ cat(sprintf(
   "[prepare-data] Year range in data: %d – %d\n",
   year_range[1], year_range[2]
 ))
+assert_2026_exposure_release(
+  exposure_df$year,
+  exposure_df$var,
+  exposure_path
+)
 
 # Build a catalogue of species present in the data
 all_species <- sort(unique(exposure_df$spName))
