@@ -1,0 +1,35 @@
+---
+description: Cache-bust Markdown image embeds with ?v= when overwriting image files
+alwaysApply: true
+---
+
+# Markdown image cache busting
+
+Grok Build / Cursor cache store and preview images **by URL path**. Overwriting a PNG/JPEG/WebP in place often leaves the old preview in Markdown.
+
+## Required behavior
+
+Whenever you **overwrite** an image that is (or will be) embedded in Markdown:
+
+1. Keep the same file path on disk if you want.
+2. In every Markdown embed of that file, set or **increment** a `?v=` query parameter.
+
+```markdown
+<!-- first write -->
+![Alt text](../media/example.png?v=1)
+
+<!-- after overwriting example.png -->
+![Alt text](../media/example.png?v=2)
+```
+
+## Rules of thumb
+
+- If the link has no `?v=`, add `?v=1` on the first overwrite (or on first embed if you expect iteration).
+- If it already has `?v=N`, bump to `N+1` in **all** Markdown files that embed that path.
+- Prefer `?v=` over renaming files when the stable path matters; renaming also works as a cache bust.
+- Do this for agent-store `docs/` ↔ `media/` embeds and for any repo Markdown that previews local images the same way.
+
+## Do not
+
+- Rely on hard refresh alone as the agent’s fix.
+- Leave stale `?v=` values after an overwrite.
