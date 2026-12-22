@@ -2,7 +2,7 @@
 # timeseries-utils.R
 #
 # Functions to compute historical species climate exposure summaries from the
-# allExpForShiny dataset.  All data is strictly historical (up to 2025); there
+# allExpForShiny dataset.  All data is strictly historical (up to 2026); there
 # are no forecast or projection steps.
 #
 # The data model:
@@ -24,7 +24,7 @@ library(tidyr)
 # Assigns a human-readable period label to each year based on the data
 # collection context used in this study:
 #   "Historical baseline"  – 1980–2010  (climatological reference period)
-#   "Recent observed"      – 2011–2025  (monitoring window, fully observed)
+#   "Recent observed"      – 2011–2026  (monitoring window, fully observed)
 #
 # Arguments:
 #   year  – integer vector of years
@@ -34,7 +34,7 @@ library(tidyr)
 classify_time_period <- function(year) {
   dplyr::case_when(
     year <= 2020 ~ "Historical baseline",
-    year <= 2025 ~ "Recent observed",
+    year <= 2026 ~ "Recent observed",
     TRUE         ~ NA_character_   # safety catch; no future years expected
   )
 }
